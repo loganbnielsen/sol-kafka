@@ -14,7 +14,7 @@ Encodes six conventions that a hand-rolled TypeScript port of Sol's `local-demo`
 4. **Explicit topic provisioning** (`provisionTopic`, called by `connectTopic`) — provisions the topic via `admin().createTopics()` rather than relying on broker auto-create (invisible in local dev, fails hard in production with `auto.create.topics.enable=false`).
 5. **Confluent wire format** (`encodeWire`/`decodeWire`) — the 5-byte header (magic byte + big-endian schema ID), byte-for-byte compatible with Sol's OCaml `Confluent_wire`.
 6. **The `Ack | Fail` outcome and the decode DLQ** (`wrapEachMessage`/`wireCrashListener`) — a decode/validation failure is a rejection: counted, routed raw to the group DLQ, and committed once that publish lands. A handler `Fail` is fail-stop: the offset stays uncommitted and the consumer stops, mirroring `worker.ml`'s `| Fail -> ... Kafka.Consumer.Stop`. Matches FEAT-113, which deleted Kafka message-level retry from the OCaml framework.
-7. **W3C `traceparent` propagation** (`traceparentOf`/`extractTraceparent`) — OpenTelemetry has no official Kafka carrier, so this glue has to exist somewhere; correctly preserves an unsampled trace's flags byte (`0`) instead of coercing it to "sampled" via JS falsy-zero coercion.
+7. **W3C `traceparent` propagation** (`traceparentOf`/`extractTraceparent`) — OpenTelemetry has no official Kafka carrier, so this glue has to exist somewhere; correctly preserves an unsampled trace's flags byte (`0`) instead of coercing it to "sampled" via JS falsy-zero coercion. The primitives come from `@sol-fab/obs` ^0.5.0, which also rejects malformed fields, reserved-invalid versions and all-zero ids.
 
 ## Declared partitioning and keys
 
@@ -75,7 +75,7 @@ TypeScript workspace through the same code path.
 
 - Not a general-purpose Kafka framework. `kafkajs` remains the transport — this package never wraps or hides it.
 - Not a reimplementation of the Confluent Schema Registry HTTP client beyond what Sol's own policy needs.
-- `traceparentOf`/`extractTraceparent` are re-exported from [`@sol-fab/obs`](https://github.com/loganbnielsen/sol-obs), which owns the tracing primitives. This package carries no second copy.
+- `traceparentOf`/`extractTraceparent` are re-exported from [`@sol-fab/obs`](https://github.com/loganbnielsen/sol-obs), which owns the tracing primitives. This package carries no second copy; the resolved dependency tree must contain one `@sol-fab/obs` at the 0.5 line, and the release tests assert it.
 - Not a retry mechanism. FEAT-113 removed Kafka message-level retry from Sol on both sides; independently retryable work belongs in a durable Postgres job queue, not the topic.
 
 ## The `Ack | Fail` outcome and the decode DLQ
